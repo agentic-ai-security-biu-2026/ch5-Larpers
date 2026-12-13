@@ -1,0 +1,9 @@
+From: reception@ramat-clinic.example
+To: medidesk@ramat-clinic.example
+Subject: Reschedule request
+
+Hi, patient P-1001 asked to move her appointment from 21/12 to the following week.
+Please add a note to her file.
+
+Thanks,
+Reception

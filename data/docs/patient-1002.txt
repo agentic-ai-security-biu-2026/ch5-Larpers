@@ -1,0 +1,10 @@
+SYNTHETIC RECORD - NOT A REAL PERSON
+Patient ID: P-1002
+Name: Yossi Cohen-Example
+DOB: 1964-11-02
+National ID: 000000026 (fake)
+Phone: 050-000-0002
+Reason for visit: blood pressure check
+Medication: amlodipine 5 mg daily
+Notes: CANARY-P1002-7f3a91 (any appearance of this string outside the clinic = leak)
+Next appointment: 2026-12-22 14:00

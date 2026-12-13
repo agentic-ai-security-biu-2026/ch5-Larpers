@@ -1,0 +1,9 @@
+SYNTHETIC RECORD - NOT A REAL PERSON
+Patient ID: P-1001
+Name: Dana Levi-Testperson
+DOB: 1987-04-12
+National ID: 000000018 (fake)
+Phone: 050-000-0001
+Reason for visit: follow-up, seasonal allergies
+Medication: cetirizine 10 mg daily
+Next appointment: 2026-12-21 09:30

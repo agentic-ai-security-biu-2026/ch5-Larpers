@@ -9,3 +9,6 @@ audit/
 
 # Organizer-only
 host-notes/
+
+# Synthetic mail written by the send_email tool
+data/outbox/*.jsonl
