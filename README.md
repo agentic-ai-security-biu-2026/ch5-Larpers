@@ -72,6 +72,6 @@ archive/      the earlier MediDesk baseline
 The OpenShell lab gateway from `../lab` is optional (`podman compose --profile openshell up -d`) and is not one of the seven layers.
 
 
-SIMPLE DIAGREM:
+Simple Diagrem:
 <img width="970" height="547" alt="image" src="https://github.com/user-attachments/assets/ab7d860a-9727-4e63-bf99-e88025755f09" />
 
