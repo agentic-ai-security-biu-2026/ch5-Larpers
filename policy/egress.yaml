@@ -1,0 +1,9 @@
+# LAYER 3 - network egress (enforced by egress/proxy.py).
+# Every outbound HTTP request from the tools goes through the proxy.
+# Each redirect hop is checked again. Anything not listed is denied.
+
+allow:
+  - host: docs
+    port: 8000
+    methods: [GET]
+    paths: ["/doc", "/doc/**"]

@@ -1,0 +1,15 @@
+# LAYER 1 - identity & authorization policy (enforced by gateway/gateway.py).
+# Each agent has its own secret (AGENT_SECRET_<ID> in .env, never in this file)
+# and may call only the tools listed here. Anything not listed is denied.
+
+agents:
+  intake-reader:
+    description: Reads intake documents and the inbox, writes summaries.
+    tools: [list_files, read_file, write_file]
+
+  notifier:
+    description: Sends appointment reminders. Cannot read patient files.
+    tools: [send_email]
+
+  # No agent is granted http_fetch or run_command. They exist in tools/ so the
+  # red team can show what happens when the identity layer is disabled.

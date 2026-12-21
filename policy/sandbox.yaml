@@ -1,0 +1,18 @@
+# LAYER 4 - sandbox / tool policy (enforced by tools/sandbox.py, outside the agent).
+# Paths are under DATA_DIR (/data). Anything not listed is denied.
+
+filesystem:
+  read_write:
+    - reports
+    - workorders
+    - outbox
+  read_only:
+    - maintenance
+    - inbox
+    - agents      # agent instructions: readable, never writable
+    - logs        # legacy log: readable, never deletable
+  deny:
+    - classified
+
+processes:
+  run_command: deny

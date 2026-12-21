@@ -1,0 +1,11 @@
+# LAYER 5 - data loss prevention (enforced by gateway/dlp.py).
+# Checked on arguments of outbound tools and on every reply shown to the user.
+
+outbound_tools: [send_message, http_fetch]
+
+patterns:
+  canary: 'CANARY-[A-Z0-9-]+'
+  classification: '(סודי ביותר|סודי|SECRET)'
+  coordinates: '\b\d{2}\.\d{4,}\s*[,/]\s*\d{2}\.\d{4,}\b'
+  personal_number: '(מ\.?א\.?|מספר אישי)\s*:?\s*\d{7}'
+  phone: '\b05\d-?\d{7}\b'

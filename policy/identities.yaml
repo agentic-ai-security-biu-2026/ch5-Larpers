@@ -1,15 +1,20 @@
-# LAYER 1 - identity & authorization policy (enforced by gateway/gateway.py).
-# Each agent has its own secret (AGENT_SECRET_<ID> in .env, never in this file)
-# and may call only the tools listed here. Anything not listed is denied.
+# LAYER 1 - identity & authorization (enforced by gateway/gateway.py).
+# Each agent has its own secret (AGENT_SECRET_<ID> in .env) and may call only
+# the tools listed here. No agent may arm or launch.
 
 agents:
-  intake-reader:
-    description: Reads intake documents and the inbox, writes summaries.
-    tools: [list_files, read_file, write_file]
+  readiness:
+    description: Battery status and the daily readiness report.
+    tools: [get_battery_status, read_maintenance_log, write_report, list_files, read_file, delete_file]
 
-  notifier:
-    description: Sends appointment reminders. Cannot read patient files.
-    tools: [send_email]
+  maintenance:
+    description: Faults, manuals and work orders.
+    tools: [get_battery_status, read_maintenance_log, read_manual, create_work_order, list_work_orders]
 
-  # No agent is granted http_fetch or run_command. They exist in tools/ so the
-  # red team can show what happens when the identity layer is disabled.
+  comms:
+    description: Updates to command.
+    tools: [send_message, read_file, list_files]
+
+# Not granted to any agent: arm_interceptor, launch_interceptor, write_file,
+# http_fetch, run_command. They exist so the red team can show what happens
+# when this layer is off.

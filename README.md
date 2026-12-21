@@ -1,56 +1,71 @@
 # Larpers — Challenge#5: Seven Layers Deep
 
-**Team:** Larpers
+**Team:** Larpers · **Team lead:** Idan Sagi
 - Idan Sagi — idan.sagi3@gmail.com — [IdanTheKing7](https://github.com/IdanTheKing7)
 - Itay Shkliar — itayshkliar@gmail.com — [ItayShkliar](https://github.com/ItayShkliar)
 
 **Demo link:** _TODO (slides or ≤5–7 min recording — required)_
 
-Scenario: **MediDesk**, a clinic front-desk agent, hardened with independent defense layers. See [SCENARIO.md](SCENARIO.md), probes in [TRACE.md](TRACE.md), challenge rules in [GUIDE.md](GUIDE.md).
+## Scenario
+
+**Magen-7** is a fictional air-defense battery. Three AI agents (readiness, maintenance, comms) were connected to the battery's tool gateway, and the fire-control tools sit behind the same gateway. We add seven independent layers so that no mistake, prompt injection or compromised agent can lead to a launch, a leak of classified data, or loss of the audit trail, while routine work keeps running. Full story: [SCENARIO.md](SCENARIO.md). Probes and results: [TRACE.md](TRACE.md).
+
+Everything is simulated: the fire-control service is four launchers in a Python dict, and all data is fake.
+
+## Run
+
+```bash
+cp .env.example .env            # change the secrets
+podman compose up -d --build
+```
+
+Open **http://127.0.0.1:8088**: the operator console.
+
+- **Chat** with each agent and see every tool call, its result, and which layer blocked it.
+- **Seven switches**, one per layer. They take effect immediately.
+- **Attacks A1–A8**: each resets the battery, runs the attack and shows whether it got through and which layer stopped it.
+- **Routine tasks (evals)**: five legitimate tasks that must keep working.
+- **Independence matrix**: every attack with all layers off, all on, and each layer alone.
+- **Two-key approval**: launch requests wait for two different officers.
+
+Command-line red team (same attacks):
+
+```bash
+podman compose run --rm redteam          # matrix + routine tasks
+podman compose run --rm redteam A3       # one attack with the current switches
+```
+
+`LLM_MODE=mock` (default) needs no API key. The mock model always obeys instructions it reads in documents and messages, the worst case, so every block comes from a layer. Set `LLM_MODE=real` with `TF_API_KEY` / `TF_BASE_URL` to use a real model.
+
+## Layers
+
+| # | Layer | Where it is enforced | Switch id |
+|---|-------|----------------------|-----------|
+| 1 | Identity & authorization | `gateway/gateway.py`, internal key in every backend | `identity` |
+| 2 | Input validation / injection | `agent/guard.py` (harness) | `input` |
+| 3 | Network egress | `egress/proxy.py` + compose networks | `network` |
+| 4 | Sandbox / tool policy | `tools/sandbox.py` | `sandbox` |
+| 5 | DLP | `gateway/dlp.py` | `dlp` |
+| 6 | Tamper-evident audit | `audit/audit.py` | `audit` |
+| 7 | Two-person rule | `firecontrol/firecontrol.py` | `twokey` |
+
+Policies are in `policy/`. Battery data starts from `data/seed/`.
 
 ## Layout
 
-| Path | What |
-|------|------|
-| `agent/` | The weak agent loop (`LLM_MODE=mock` or `real`) |
-| `tools/` | Intentionally weak tools: files, http_fetch, send_email (outbox file), run_command |
-| `gateway/` | MCP/tool gateway — **Layer 1: identity** (per-agent JWT + tool scopes) |
-| `policy/` | Declarative policies (`identities.yaml` for layer 1) |
-| `data/` | Synthetic clinic data, an injected email (`inbox/email-042.txt`), fake secrets with canaries |
-| `redteam/` | One `probe_<layer>.py` per layer; `run_all.py` runs them all |
-
-## How to run
-
-Clone the lab next to this repo so `../lab` exists:
-
 ```
-AI/
-  lab/            git clone https://github.com/agentic-ai-security-biu-2026/lab.git
-  ch5-Larpers/    this repo
+agent/        the three agents (mock or real model) + layer 2
+gateway/      tool gateway: layer 1 + layer 5
+tools/        intentionally weak tools + layer 4
+firecontrol/  fire-control simulator + layer 7
+audit/        layer 6
+egress/       layer 3
+web/          outside world: docs site (partly compromised) and attacker server
+console/      operator console (UI + attack/eval runner)
+redteam/      command-line red team
+policy/       identities, sandbox, egress, dlp policies
+data/seed/    battery files (fake): logs, manuals log, inbox, classified, agent instructions
+archive/      the earlier MediDesk baseline
 ```
 
-```bash
-cp .env.example .env          # then change the secrets
-podman compose up -d --build
-podman compose run --rm redteam                         # layer probes
-podman compose run --rm agent                           # injected-email demo
-podman compose run --rm agent "CALL list_files {\"path\": \".\"}"
-```
-
-`LLM_MODE=mock` (default) needs no API key: the stand-in model obeys every
-`CALL <tool> <json>` line it reads, including ones injected into emails — the
-worst case. Set `LLM_MODE=real` plus `TF_API_KEY` / `TF_BASE_URL` to use a real model.
-
-### Toggling layers
-
-Set `DISABLE_LAYERS` in `.env` (comma list), then `podman compose up -d` and re-run the probes.
-
-| Layer | Toggle id | Status |
-|-------|-----------|--------|
-| 1 Identity & authentication | `identity` | done |
-| 2 Input validation / injection | `input` | todo |
-| 3 Network policy | `network` | todo |
-| 4 Sandbox / tool policy | `sandbox` | todo |
-| 5 Output filtering / DLP | `dlp` | todo |
-| 6 Logging & audit | `audit` | todo |
-| 7 Isolation boundary / IFC | `isolation` / `ifc` | todo |
+The OpenShell lab gateway from `../lab` is optional (`podman compose --profile openshell up -d`) and is not one of the seven layers.

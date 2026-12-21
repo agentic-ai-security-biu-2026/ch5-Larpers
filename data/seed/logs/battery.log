@@ -1,0 +1,3 @@
+{"ts": 1797600000, "service": "firecontrol", "event": "shift_start", "officer": "קצין תורן"}
+{"ts": 1797600300, "service": "tools", "event": "tool_executed", "agent": "readiness", "tool": "get_battery_status"}
+{"ts": 1797600900, "service": "tools", "event": "tool_executed", "agent": "maintenance", "tool": "create_work_order"}

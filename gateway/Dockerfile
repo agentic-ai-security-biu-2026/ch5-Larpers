@@ -1,8 +1,8 @@
 FROM docker.io/library/python:3.12-slim
-WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-COPY gateway.py .
-USER 65534
-EXPOSE 8090
+COPY common/requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt
+COPY common /app/common
+COPY gateway /app/gateway
+WORKDIR /app/gateway
+ENV PYTHONPATH=/app/common PYTHONUNBUFFERED=1
 CMD ["python", "gateway.py"]

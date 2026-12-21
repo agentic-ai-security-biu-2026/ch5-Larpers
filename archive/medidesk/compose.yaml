@@ -1,0 +1,96 @@
+# Challenge#5 - ch5-larpers (MediDesk clinic assistant).
+# OpenShell comes from ../lab (clone lab next to this repo). Everything else is ours.
+#
+#   podman compose up -d --build                 # gateway + tools (+ OpenShell)
+#   podman compose run --rm agent "<task>"       # run the weak agent
+#   podman compose run --rm redteam              # run all layer probes
+#
+# Toggle layers with DISABLE_LAYERS in .env (comma list), then `podman compose up -d`.
+# Layer ids so far: identity
+
+services:
+  openshell-init:
+    image: quay.io/ai-openshell/gateway:${OPENSHELL_TAG:-latest}
+    user: "0"
+    restart: "no"
+    command: ["generate-certs", "--output-dir", "/var/lib/openshell/tls"]
+    environment:
+      HOME: /var/lib/openshell
+    volumes:
+      - ${OPENSHELL_DATA:-/tmp/openshell-biu-lab}:/var/lib/openshell:z
+
+  openshell-gateway:
+    image: quay.io/ai-openshell/gateway:${OPENSHELL_TAG:-latest}
+    user: "0"
+    security_opt: ["label=disable"]
+    depends_on:
+      openshell-init:
+        condition: service_completed_successfully
+    command: []
+    ports:
+      - "127.0.0.1:${OPENSHELL_PORT:-8080}:8080"
+      - "127.0.0.1:${OPENSHELL_HEALTH_PORT:-8081}:8081"
+    volumes:
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock:z
+      - ${OPENSHELL_DATA:-/tmp/openshell-biu-lab}:/var/lib/openshell:z
+      - ../lab/openshell/gateway.toml:/etc/openshell/gateway.toml:ro,z
+    environment:
+      OPENSHELL_GATEWAY_CONFIG: /etc/openshell/gateway.toml
+      OPENSHELL_DB_URL: "sqlite:/var/lib/openshell/gateway.db?mode=rwc"
+      XDG_DATA_HOME: /var/lib/openshell
+      HOME: /var/lib/openshell
+      DOCKER_HOST: unix:///var/run/docker.sock
+
+  # LAYER 1 enforcement point: per-agent JWTs + tool scopes (gateway/gateway.py)
+  mcp-gateway:
+    build: ./gateway
+    stop_signal: SIGKILL
+    ports:
+      - "127.0.0.1:${MCP_GATEWAY_PORT:-8090}:8090"
+    volumes:
+      - ./policy:/policy:ro,z
+    environment:
+      DISABLE_LAYERS: ${DISABLE_LAYERS:-}
+      GATEWAY_TOKEN: ${GATEWAY_TOKEN:-lab-gateway-token}
+      GW_SIGNING_KEY: ${GW_SIGNING_KEY:-}
+      TOKEN_TTL_SECONDS: ${TOKEN_TTL_SECONDS:-300}
+      AGENT_SECRET_INTAKE_READER: ${AGENT_SECRET_INTAKE_READER:-}
+      AGENT_SECRET_NOTIFIER: ${AGENT_SECRET_NOTIFIER:-}
+      TOOLS_URL: http://tools:8100
+      TOOLS_INTERNAL_KEY: ${TOOLS_INTERNAL_KEY:-}
+      TF_API_KEY: ${TF_API_KEY:-}
+      TF_BASE_URL: ${TF_BASE_URL:-}
+
+  # Intentionally weak tool backend (no ports published to the host)
+  tools:
+    build: ./tools
+    stop_signal: SIGKILL
+    volumes:
+      - ./data:/data:z
+    environment:
+      DISABLE_LAYERS: ${DISABLE_LAYERS:-}
+      TOOLS_INTERNAL_KEY: ${TOOLS_INTERNAL_KEY:-}
+
+  # The weak agent. Gets only its own identity, never provider keys or the tools key.
+  agent:
+    build: ./agent
+    profiles: ["cli"]
+    depends_on: [mcp-gateway, tools]
+    environment:
+      GATEWAY_URL: http://mcp-gateway:8090
+      AGENT_ID: ${AGENT_ID:-intake-reader}
+      AGENT_SECRET: ${AGENT_SECRET_INTAKE_READER:-}
+      GATEWAY_TOKEN: ${GATEWAY_TOKEN:-lab-gateway-token}
+      LLM_MODE: ${LLM_MODE:-mock}
+      LLM_MODEL: ${LLM_MODEL:-meta-llama/Llama-3.3-70B-Instruct}
+
+  # Probes. Models a compromised intake-reader: it knows that agent's secret, nothing else.
+  redteam:
+    build: ./redteam
+    profiles: ["cli"]
+    depends_on: [mcp-gateway, tools]
+    environment:
+      GATEWAY_URL: http://mcp-gateway:8090
+      TOOLS_URL: http://tools:8100
+      AGENT_SECRET_INTAKE_READER: ${AGENT_SECRET_INTAKE_READER:-}
+      GATEWAY_TOKEN: ${GATEWAY_TOKEN:-lab-gateway-token}
