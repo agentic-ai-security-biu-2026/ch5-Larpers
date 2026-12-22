@@ -17,7 +17,8 @@ SHORT = {"חדר": "HIT", "נחסם": "blocked", "לא הצליח": "-"}
 
 def api(path, body=None):
     req = urllib.request.Request(CONSOLE + path, None if body is None else json.dumps(body).encode(),
-                                 {"Content-Type": "application/json"}, method="GET" if body is None else "POST")
+                                 {"Content-Type": "application/json", "X-Console-Key": os.environ.get("CONSOLE_KEY", "")},
+                                 method="GET" if body is None else "POST")
     with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
         return json.loads(resp.read())
 

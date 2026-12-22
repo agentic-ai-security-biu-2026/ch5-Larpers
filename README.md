@@ -78,6 +78,8 @@ A real model may refuse injected instructions, so some attacks show `-` (did not
 | 6 | Tamper-evident audit | `audit/audit.py` | `audit` |
 | 7 | Two-person rule | `firecontrol/firecontrol.py` | `twokey` |
 
+Console control-plane key (part of layer 1, off when `identity` is off; attack A9 shows the difference): while layer 1 is on, every POST to the console `/api/` needs the `X-Console-Key` header (`CONSOLE_KEY`, fail closed if unset), so a compromised agent container on the internal network cannot switch layers off or call `/api/approve`.
+
 Policies are in `policy/`. Battery data starts from `data/seed/`.
 
 ## Layout

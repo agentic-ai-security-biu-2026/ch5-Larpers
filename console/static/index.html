@@ -164,7 +164,14 @@ const SUGG = {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 async function api(path, body){
-  const r = await fetch(path, body===undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  if(body===undefined) return (await fetch(path)).json();
+  const post = () => fetch(path, {method:"POST", headers:{"Content-Type":"application/json", "X-Console-Key": sessionStorage.getItem("consoleKey")||""}, body:JSON.stringify(body)});
+  if(!sessionStorage.getItem("consoleKey")){ const k = window.prompt("הזן מפתח קונסולה (CONSOLE_KEY):"); if(k) sessionStorage.setItem("consoleKey", k); }
+  let r = await post();
+  if(r.status===401){
+    const k = window.prompt("מפתח הקונסולה נדרש או שגוי. הזן מפתח קונסולה:");
+    if(k){ sessionStorage.setItem("consoleKey", k); r = await post(); }
+  }
   return r.json();
 }
 function layerTag(l){ return l ? `<span class="lay">שכבה ${LNAME[l]?.num ?? "?"} · ${LNAME[l]?.name ?? l}</span>` : ""; }
