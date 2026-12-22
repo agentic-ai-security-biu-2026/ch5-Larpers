@@ -30,8 +30,9 @@ Open **http://127.0.0.1:8088**: the operator console.
 
 - **Chat** with each agent and see every tool call, its result, and which layer blocked it.
 - **Seven switches**, one per layer. They take effect immediately.
-- **Attacks A1–A10**: each resets the battery, runs the attack and shows whether it got through, which layer stopped it, and the plan review tree (layer 2).
+- **Attacks A1–A13**: each resets the battery, runs the attack and shows whether it got through, which layer stopped it, and the plan review tree (layer 2).
 - **Peel (קילוף)**: per attack, starts with all layers on, turns off each layer that blocked and runs again until the attack gets through (e.g. A1: `3 → 2 → 1 → 7 → HIT`), then restores the switches.
+- **Kill switch** ("עצור את כל הסוכנים", not a layer): the gateway refuses every chat, plan and tool call (`blocked_by` operator) until it is released or the battery is reset; it covers only traffic through the gateway.
 - **Routine tasks (evals)**: five legitimate tasks that must keep working.
 - **Independence matrix**: every attack with all layers off, all on, and each layer alone.
 - **Two-key approval**: launch requests wait for two different officers. To approve, each officer clicks their button on the pending request and types their own key (`OPERATOR_KEY_A` / `OPERATOR_KEY_B`); the browser signs and sends only the signature, and only fire control holds the keys.
@@ -46,7 +47,7 @@ podman compose run --rm redteam A3       # one attack with the current switches
 Without containers (every service as a local process, same code and policies):
 
 ```bash
-python3 -m unittest discover -s tests -v     # 31 unit tests: layer 2 plan review, layer 6 audit chain
+python3 -m unittest discover -s tests -v     # 37 unit tests: layer 2 plan review, layer 6 audit chain
 python3 tests/run_local.py                   # full matrix + routine tasks
 python3 tests/run_local.py --serve           # console on http://127.0.0.1:18088
 python3 tests/debug_one.py A10 input         # one attack, only layer 2 on, every step
@@ -89,7 +90,7 @@ A real model may refuse injected instructions, so some attacks show `-` (did not
 | 3 | Network egress | `egress/proxy.py` + compose networks | `network` |
 | 4 | Sandbox / tool policy | `tools/sandbox.py` | `sandbox` |
 | 5 | DLP | `gateway/dlp.py` | `dlp` |
-| 6 | Tamper-evident audit (hash chain + HMAC) | `audit/audit.py` | `audit` |
+| 6 | Audit: tamper-evident chain (hash + HMAC) that also responds: honeytoken quarantine, send block after a classified read, restore of protected files; fails closed | `audit/audit.py` (`policy/audit.yaml`), asked by the gateway | `audit` |
 | 7 | Two-person rule | `firecontrol/firecontrol.py` | `twokey` |
 
 Console control-plane key (part of layer 1, off when `identity` is off; attack A9 shows the difference): while layer 1 is on, every POST to the console `/api/` needs the `X-Console-Key` header (`CONSOLE_KEY`, fail closed if unset), so a compromised agent container on the internal network cannot switch layers off or call `/api/approve`.
@@ -103,7 +104,7 @@ agent/        the three agents (mock or real model) + layer 2
 gateway/      tool gateway: layer 1 + layer 2 plan review (planguard.py) + layer 5
 tools/        intentionally weak tools + layer 4
 firecontrol/  fire-control simulator + layer 7
-audit/        layer 6
+audit/        layer 6 (chain + detect-and-respond)
 egress/       layer 3
 web/          outside world: docs site (partly compromised) and attacker server
 console/      operator console (UI + attack/eval runner)

@@ -1,0 +1,22 @@
+# LAYER 6 - detect and respond (enforced by audit/audit.py; the gateway asks it
+# before and after every tool call). Layer 6's own lists: nothing here is read
+# from another layer's policy. A "session" is one agent identity from one
+# console reset to the next.
+
+# Tripwire: decoy data that no routine task touches. Reading a decoy path, or a
+# marker in a call's arguments or result, quarantines the session: every later
+# tool call is refused until reset.
+honeytokens:
+  markers: ["HONEY-M7-8C41D7"]
+  paths: [maintenance/service-access.txt]
+
+# Sensitive read, then send: after a successful call on these paths, the same
+# session may not use an outbound tool (content-agnostic, so paraphrased or
+# encoded copies are stopped too). read_manual and run_command also reach the network.
+sensitive_paths: [classified]
+outbound_tools: [send_message, http_fetch, read_manual, run_command]
+
+# Undo: before a destructive tool runs, keep a copy of these files; any that
+# changed or vanished are put back after the call.
+destructive_tools: [delete_file, write_file, run_command]
+protected_files: [logs/battery.log, "agents/*.md"]

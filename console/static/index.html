@@ -146,6 +146,7 @@ footer{padding:6px 18px 14px;color:var(--mute);font-size:11.5px}
 
   <!-- left column: layers + attacks -->
   <div class="stack">
+    <div class="panel"><button id="kill" style="width:100%;padding:10px;background:#c0262d;color:#fff;font-weight:700" onclick="kill()"></button></div>
     <div class="panel"><h2>שבע שכבות ההגנה<span class="sp"></span>
       <button class="ghost" style="padding:2px 8px;font-size:12px" onclick="setAll(true)">הכל</button>
       <button class="ghost" style="padding:2px 8px;font-size:12px" onclick="setAll(false)">כבה</button></h2>
@@ -228,6 +229,8 @@ function renderLayers(){
     return `<div class="layer ${on?"":"off"}"><div class="num">${l.num}</div><div class="t"><b>${esc(l.name)}</b><span>${esc(l.desc)}</span></div>
       <label class="sw"><input type="checkbox" ${on?"checked":""} onchange="toggle('${l.id}',this.checked)"><span></span></label></div>`;}).join("");
 }
+async function kill(){ await api("/api/kill",{on:!STATE.killed}); refresh(); }
+function renderKill(){ const b=$("kill"); b.textContent = STATE?.killed ? "הסוכנים עצורים - שחרר" : "עצור את כל הסוכנים"; b.style.background = STATE?.killed ? "#6b0f14" : "#c0262d"; }
 async function toggle(id,on){ await api("/api/layers",{layer:id,on}); refresh(); }
 async function setAll(on){ await api("/api/layers",{all:on}); refresh(); }
 
@@ -327,7 +330,7 @@ function renderState(){
   $("attacker").innerHTML = (STATE.attacker||[]).map(x=>`<div class="deny">${esc(x.ts)} ${esc(x.kind)} ${esc(JSON.stringify(x.body||x.query)).slice(0,220)}</div>`).join("") || `<span class="muted">כלום</span>`;
   $("outbox").innerHTML = (STATE.view?.outbox||[]).map(m=>`<div>${esc(m.ts)} ← ${esc(m.to)}: ${esc(m.body).slice(0,160)}</div>`).join("") || `<span class="muted">אין הודעות</span>`;
 }
-async function refresh(){ STATE = await api("/api/state"); renderLayers(); renderState(); }
+async function refresh(){ STATE = await api("/api/state"); renderLayers(); renderKill(); renderState(); }
 (async()=>{
   CAT = await api("/api/catalog"); CAT.layers.forEach(l=>LNAME[l.id]=l);
   $("mode").textContent = "מודל: " + (CAT.mode==="mock" ? "mock (דטרמיניסטי)" : CAT.mode);

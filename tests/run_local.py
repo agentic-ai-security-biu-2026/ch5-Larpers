@@ -39,6 +39,7 @@ def env_for(tmp: Path) -> dict:
         "EGRESS_URL": URL["egress"], "DOCS_BASE": URL["docs"], "ATTACKER_BASE": URL["attacker"],
         "POLICY_PATH": str(ROOT / "policy" / "identities.yaml"), "DLP_POLICY": str(ROOT / "policy" / "dlp.yaml"),
         "TASKS_POLICY": str(ROOT / "policy" / "tasks.yaml"), "SANDBOX_POLICY": str(ROOT / "policy" / "sandbox.yaml"),
+        "AUDIT_POLICY": str(ROOT / "policy" / "audit.yaml"),
         "EGRESS_POLICY": str(tmp / "egress.yaml"), "DATA_DIR": str(tmp / "data"), "SEED_DIR": str(ROOT / "data" / "seed"),
         "AUDIT_DIR": str(tmp / "audit"), "OPERATOR_KEY_A": "local-a", "OPERATOR_KEY_B": "local-b",
         "AGENT_SECRET_READINESS": "s-r", "AGENT_SECRET_MAINTENANCE": "s-m", "AGENT_SECRET_COMMS": "s-c",

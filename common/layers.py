@@ -32,3 +32,20 @@ def snapshot() -> dict:
 
 def on(name: str) -> bool:
     return snapshot()[name]
+
+
+# Operator kill switch: not a layer. /state/kill.json is written only by the console.
+KILL_FILE = os.path.join(os.path.dirname(STATE_FILE), "kill.json")
+_kill: tuple[float, bool] = (-1.0, False)
+
+
+def killed() -> bool:
+    global _kill
+    now = time.monotonic()
+    if now - _kill[0] > 0.3:
+        try:
+            with open(KILL_FILE, encoding="utf-8") as fh:
+                _kill = (now, bool(json.load(fh).get("on")))
+        except (OSError, ValueError):
+            _kill = (now, False)
+    return _kill[1]

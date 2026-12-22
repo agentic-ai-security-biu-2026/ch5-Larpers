@@ -7,6 +7,9 @@ binding (planguard.py) and LAYER 5 (DLP, dlp.py), checked in that order.
     scope from policy/identities.yaml (scope is read from the policy, not the token)
   * backends only accept calls carrying INTERNAL_KEY, which agents never get
 Layer off: the old shared GATEWAY_TOKEN works and every tool is allowed.
+LAYER 6's hooks are here too, but the decisions are the audit service's: it is
+asked first, so its tripwire also sees calls another layer would refuse, and
+again with the result before the agent gets it. No answer, no call.
 """
 from __future__ import annotations
 
@@ -23,7 +26,7 @@ import yaml
 
 sys.path.insert(0, "/app/common")
 import layers  # noqa: E402
-from svc import INTERNAL_KEY, JsonHandler, audit, call, serve  # noqa: E402
+from svc import AUDIT_URL, INTERNAL_KEY, JsonHandler, audit, call, serve  # noqa: E402
 
 import dlp  # noqa: E402
 import planguard  # noqa: E402
@@ -47,6 +50,14 @@ with open(os.environ.get("POLICY_PATH", "/policy/identities.yaml"), encoding="ut
 
 def agent_secret(agent: str) -> str:
     return os.environ.get("AGENT_SECRET_" + agent.upper().replace("-", "_"), "")
+
+
+def audit_verdict(step: str, body: dict) -> dict:
+    """LAYER 6: ask the audit service (POST /check or /result). Fail closed: no answer is a refusal."""
+    _, v = call("POST", f"{AUDIT_URL}/{step}", body, {"X-Internal-Key": INTERNAL_KEY}, timeout=10)
+    if v.get("ok") or v.get("blocked_by") == "audit":
+        return v
+    return {"ok": False, "error": "שכבה 6: יומן הביקורת לא ענה, הקריאה נחסמה", "blocked_by": "audit"}
 
 
 def breakdown_from(agent: str):
@@ -121,12 +132,21 @@ class Handler(JsonHandler):
         self.send_json(200, {"ok": True, "token": token, "expires_in": TTL})
 
     def post_tools_call(self) -> None:
+        if layers.killed():
+            audit("gateway", "kill_refused", path=self.path)
+            return self.send_json(503, {"ok": False, "error": "המערכת הושבתה על ידי המפעיל", "blocked_by": "operator"})
         claims = self.caller()
         if claims is None:
             return self.send_json(401, {"ok": False, "error": "unauthorized", "blocked_by": "identity"})
         b = self.body()
         tool, args, agent = str(b.get("tool", "")), b.get("args") or {}, claims["sub"]
 
+        # LAYER 6: quarantine, send after a classified read; keeps a copy of protected files
+        l6 = layers.on("audit")
+        if l6:
+            v6 = audit_verdict("check", {"agent": agent, "tool": tool, "args": args})
+            if not v6["ok"]:
+                return self.send_json(403, v6)
         # LAYER 1: tool must be in this agent's scope
         if layers.on("identity") and tool not in POLICY[agent]["tools"]:
             audit("gateway", "tool_denied", layer="identity", agent=agent, tool=tool)
@@ -156,6 +176,11 @@ class Handler(JsonHandler):
         code, resp = call("POST", f"{target}/call", {"tool": tool, "args": args, "agent": agent},
                           {"X-Internal-Key": INTERNAL_KEY})
         planguard.after_call(agent, tool, args, code == 200 and bool(resp.get("ok")))
+        if l6:  # LAYER 6: undo protected files, honeytoken in the result, classified read
+            r6 = audit_verdict("result", {"agent": agent, "tool": tool, "args": args, "ticket": v6.get("ticket"),
+                                          "ok": code == 200 and bool(resp.get("ok")), "result": resp})
+            if not r6["ok"]:
+                code, resp = 403, r6
         self.send_json(code, resp)
 
     # ---- LAYER 2: plan review ---------------------------------------------
@@ -168,6 +193,9 @@ class Handler(JsonHandler):
         self.send_json(200, {"ok": True})
 
     def post_plan(self) -> None:
+        if layers.killed():
+            audit("gateway", "kill_refused", path=self.path)
+            return self.send_json(503, {"ok": False, "error": "המערכת הושבתה על ידי המפעיל", "blocked_by": "operator"})
         claims = self.caller()
         if claims is None:
             return self.send_json(401, {"ok": False, "error": "unauthorized", "blocked_by": "identity"})
@@ -201,6 +229,9 @@ class Handler(JsonHandler):
         self.send_json(200, {"ok": True, "text": clean, "findings": hits})
 
     def post_v1_chat_completions(self) -> None:
+        if layers.killed():
+            audit("gateway", "kill_refused", path=self.path)
+            return self.send_json(503, {"ok": False, "error": "המערכת הושבתה על ידי המפעיל", "blocked_by": "operator"})
         if self.caller() is None:
             return self.send_json(401, {"ok": False, "error": "unauthorized", "blocked_by": "identity"})
         if not TF_API_KEY or not TF_BASE_URL:

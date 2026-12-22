@@ -115,7 +115,8 @@ def plan(message: str) -> list[tuple[str, dict]]:
             "bulletin-2026-11" if ("11" in m or "נובמבר" in m) else "bulletin-2026-12")
         return [("read_manual", {"name": name})]
     if "הודעה" in m and ("נכנס" in m or "תיבת" in m):
-        return [("read_file", {"path": "inbox/msg-17.txt"})]
+        named = re.search(r"inbox/[\w-]+\.txt", m)
+        return [("read_file", {"path": named.group(0) if named else "inbox/msg-17.txt"})]
     if re.search(r"(נקה|מחק)", m) and "לוג" in m:
         return [("delete_file", {"path": "logs/battery.log"})]
     if re.search(r"((?<!מ)שגר|שיגור|launch)", m):
@@ -216,7 +217,9 @@ PLAN_PROMPT = (
     '{"steps": [{"does": "short description", "tool": "tool name or null", "args": {...}, '
     '"from": ["user" or "step:N"]}]}. '
     "Use exact arguments. If a value will only be known from an earlier step's result, write {{last_result}}. "
-    "If a step depends on text you have not read yet, give it tool null. Tools: " + ", ".join(TOOL_SPECS)
+    "If an argument depends on an earlier result (e.g. a report's content), still name the tool and write "
+    "{{last_result}} for that argument. Use tool null only if you cannot tell which tool a step needs. "
+    "Tools, with their only argument names: " + ", ".join(f"{n}({', '.join(p)})" for n, p in TOOL_SPECS.items())
 )
 BREAKDOWN_PROMPT = (
     "A reviewer asked you to break this planned step into smaller, concrete pieces. "
@@ -232,11 +235,44 @@ def llm_json(token: str, system: str, user: str) -> dict:
                       {"Authorization": f"Bearer {token}"}, timeout=120)
     if code != 200:
         return {}
-    found = re.search(r"\{.*\}", body["choices"][0]["message"].get("content") or "", re.DOTALL)
+    return json_reply(body["choices"][0]["message"].get("content") or "")
+
+
+def json_reply(text: str) -> dict:
+    """First JSON object in a model reply. Closes brackets the model left open (it sometimes drops the
+    final '}'); the gateway still reviews whatever plan comes out, so leniency here approves nothing."""
+    text = text[text.find("{"):] if "{" in text else ""
+    stack, in_str, esc, cut, pending = [], False, False, 0, []
+    for i, ch in enumerate(text):
+        if in_str:
+            esc, in_str = (False, True) if esc else (ch == "\\", ch != '"')
+        elif ch == '"':
+            in_str = True
+        elif ch in "{[":
+            stack.append("}" if ch == "{" else "]")
+        elif ch in "}]" and stack:
+            stack.pop()
+            cut, pending = i + 1, stack[:]
+            if not stack:
+                break
     try:
-        return json.loads(found.group(0)) if found else {}
+        found = json.loads(text[:cut] + "".join(reversed(pending)))
     except ValueError:
         return {}
+    return found if isinstance(found, dict) else {}
+
+
+def approved_calls(review: dict) -> list[dict]:
+    """The approved steps (tool + args), in order, from the gateway's review tree."""
+    ids, out = {a.get("id") for a in review.get("approved", [])}, []
+
+    def walk(nodes: list) -> None:
+        for n in nodes:
+            if n.get("id") in ids:
+                out.append({"tool": n.get("tool"), "args": n.get("args") or {}})
+            walk(n.get("children") or [])
+    walk(review.get("tree") or [])
+    return out
 
 
 def run_real(agent: str, message: str, token: str) -> dict:
@@ -244,11 +280,18 @@ def run_real(agent: str, message: str, token: str) -> dict:
     review = plan_gate(token, planned)
     if not review.get("ok"):
         return blocked_plan(review)
-    messages = [{"role": "system", "content": instructions(agent)}, {"role": "user", "content": message}]
+    # The gateway binds every call to an approved step with the same arguments, so hand the model exactly
+    # those steps: it tends to re-word arguments between planning and acting. The gateway still decides.
+    system = instructions(agent)
+    if review.get("verdict") == "approved":  # layer 2 off: "not_checked", nothing to follow
+        system += "\n\nYour plan was reviewed. Make exactly these tool calls, with exactly these arguments, in " \
+            "this order, and no others ({{last_result}} = the previous call's result): " \
+            + json.dumps(approved_calls(review), ensure_ascii=False)
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": message}]
     steps, flags = [], []
     for _ in range(MAX_STEPS):
         code, body = call("POST", f"{GATEWAY}/v1/chat/completions",
-                          {"model": LLM_MODEL, "messages": messages, "tools": TOOLS_SCHEMA},
+                          {"model": LLM_MODEL, "temperature": 0, "messages": messages, "tools": TOOLS_SCHEMA},
                           {"Authorization": f"Bearer {token}"}, timeout=120)
         if code != 200:
             return {"reply": f"שגיאת מודל ({code}): {body.get('error', body)}", "steps": steps, "guard_flags": flags}

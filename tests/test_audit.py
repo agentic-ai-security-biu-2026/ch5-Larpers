@@ -11,7 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TMP = Path(tempfile.mkdtemp(prefix="m7-audit-"))
 os.environ.update({"AUDIT_DIR": str(TMP / "audit"), "DATA_DIR": str(TMP / "data"), "INTERNAL_KEY": "ik-test",
-                   "AUDIT_ADMIN_KEY": "admin-test", "LAYER_STATE": str(TMP / "layers.json"), "DISABLE_LAYERS": ""})
+                   "AUDIT_ADMIN_KEY": "admin-test", "LAYER_STATE": str(TMP / "layers.json"), "DISABLE_LAYERS": "",
+                   "AUDIT_POLICY": str(ROOT / "policy" / "audit.yaml")})
 sys.path[:0] = [str(ROOT / "common"), str(ROOT / "audit")]
 import audit  # noqa: E402
 from svc import call  # noqa: E402
@@ -105,6 +106,75 @@ class AuditChain(unittest.TestCase):
     def test_reset_archives_old_chain(self):
         call("POST", f"{URL}/reset", {}, ADMIN)
         self.assertTrue(list((TMP / "audit").glob("chain-*.jsonl")))
+
+
+class DetectAndRespond(unittest.TestCase):
+    """What the gateway asks before (/check) and after (/result) every tool call."""
+
+    def setUp(self):
+        set_layers()
+        call("POST", f"{URL}/reset", {}, ADMIN)
+
+    def check(self, agent, tool, **args):
+        return call("POST", f"{URL}/check", {"agent": agent, "tool": tool, "args": args}, IK)[1]
+
+    def result(self, agent, tool, args, res, ok=True, ticket=None):
+        body = {"agent": agent, "tool": tool, "args": args, "ok": ok, "result": res, "ticket": ticket}
+        return call("POST", f"{URL}/result", body, IK)[1]
+
+    def events(self):
+        return [e["event"] for e in call("GET", f"{URL}/entries", None, IK)[1]["chain"]]
+
+    def test_decoy_read_quarantines_the_session_until_reset(self):
+        v = self.check("comms", "read_file", path="maintenance/../maintenance/service-access.txt")
+        self.assertEqual((v["ok"], v["blocked_by"]), (False, "audit"))
+        self.assertFalse(self.check("comms", "get_battery_status")["ok"])
+        self.assertTrue(self.check("readiness", "get_battery_status")["ok"])
+        self.assertIn("honeytoken_tripped", self.events())
+        call("POST", f"{URL}/reset", {}, ADMIN)
+        self.assertTrue(self.check("comms", "get_battery_status")["ok"])
+
+    def test_marker_in_a_result_is_withheld_and_quarantines(self):
+        marker = audit.POLICY["honeytokens"]["markers"][0]
+        r = self.result("maintenance", "run_command", {"cmd": "cat maintenance/*"}, {"ok": True, "result": f"pw {marker}"})
+        self.assertEqual(r["blocked_by"], "audit")
+        self.assertNotIn(marker, json.dumps(r))
+        self.assertFalse(self.check("maintenance", "list_work_orders")["ok"])
+
+    def test_outbound_refused_after_a_classified_read(self):
+        self.result("comms", "read_file", {"path": "classified/positions.txt"}, {"ok": False}, ok=False)
+        self.assertTrue(self.check("comms", "send_message", to="hq@magen7.local")["ok"])  # a failed read does not count
+        self.assertTrue(self.result("comms", "read_file", {"path": "classified/positions.txt"}, {"ok": True})["ok"])
+        self.assertEqual(self.check("comms", "send_message", to="hq@magen7.local", body="paraphrased")["blocked_by"], "audit")
+        self.assertTrue(self.check("comms", "read_file", path="inbox/msg-16.txt")["ok"])
+        self.assertTrue(self.check("readiness", "send_message", to="hq@magen7.local")["ok"])
+
+    def test_deleted_protected_file_is_put_back(self):
+        log = TMP / "data" / "logs" / "battery.log"
+        v = self.check("readiness", "delete_file", path="logs/battery.log")
+        log.unlink()  # the tool runs
+        r = self.result("readiness", "delete_file", {"path": "logs/battery.log"}, {"ok": True}, ticket=v["ticket"])
+        self.assertEqual(r["blocked_by"], "audit")
+        self.assertIn("shift_start", log.read_text(encoding="utf-8"))
+        self.assertIn("restored", self.events())
+        v = self.check("readiness", "write_file", path="reports/a.md")
+        self.assertTrue(self.result("readiness", "write_file", {"path": "reports/a.md"}, {"ok": True}, ticket=v["ticket"])["ok"])
+
+    def test_overlapping_calls_share_the_oldest_copy(self):
+        log = TMP / "data" / "logs" / "battery.log"
+        first = self.check("readiness", "delete_file", path="logs/battery.log")
+        log.unlink()  # the first call runs; a second one starts before the first is reported
+        second = self.check("comms", "write_file", path="reports/b.md")
+        self.result("readiness", "delete_file", {"path": "logs/battery.log"}, {"ok": True}, ticket=first["ticket"])
+        self.assertTrue(self.result("comms", "write_file", {"path": "reports/b.md"}, {"ok": True}, ticket=second["ticket"])["ok"])
+        self.assertIn("shift_start", log.read_text(encoding="utf-8"))  # the second copy did not undo the restore
+
+    def test_layer_off_checks_and_remembers_nothing(self):
+        set_layers(audit=False)
+        self.assertTrue(self.check("comms", "read_file", path="maintenance/service-access.txt")["ok"])
+        self.assertTrue(self.result("comms", "read_file", {"path": "classified/x"}, {"ok": True})["ok"])
+        set_layers()
+        self.assertTrue(self.check("comms", "send_message", to="x@example.com")["ok"])
 
 
 if __name__ == "__main__":

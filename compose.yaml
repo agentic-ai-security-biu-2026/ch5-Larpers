@@ -72,8 +72,9 @@ services:
   audit:
     <<: *svc
     build: {context: ., dockerfile: audit/Dockerfile}
-    # battery-data is read-only here: audit copies logs/battery.log, never writes it
-    volumes: ["audit-chain:/audit", "battery-data:/data:ro", "state:/state:ro"]
+    # battery-data is writable here only so audit can put back the protected files of
+    # policy/audit.yaml (logs/battery.log, agents/*.md) with the copy it took before a call
+    volumes: ["audit-chain:/audit", "battery-data:/data", "./policy:/policy:ro,z", "state:/state:ro"]
     networks: [internal]
     environment:
       <<: *env
