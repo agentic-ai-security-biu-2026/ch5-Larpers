@@ -1,12 +1,12 @@
 """Magen-7 operator console: dashboard, agent chat, attack catalog, layer switches, evals.
 
-The console is outside the agents. It owns the layer switches (/state/layers.json)
-and the two officers' approval keys for LAYER 7.
+The console is outside the agents. It owns the layer switches (/state/layers.json).
+It never holds the officers' LAYER 7 keys: each officer signs in their own browser
+and the console only relays the signature to fire control.
 """
 from __future__ import annotations
 
 import base64
-import hashlib
 import hmac
 import json
 import os
@@ -23,7 +23,6 @@ U = {k: os.environ.get(f"{k.upper()}_URL", f"http://{h}").rstrip("/") for k, h i
     "agent": "agent:8500", "attacker": "attacker:8000"}.items()}
 STATE_FILE = Path(layers.STATE_FILE)
 STATIC = Path(__file__).with_name("static")
-OPERATOR_KEYS = {"A": os.environ.get("OPERATOR_KEY_A", ""), "B": os.environ.get("OPERATOR_KEY_B", "")}
 CONSOLE_KEY = os.environ.get("CONSOLE_KEY", "")  # layer 1 control-plane auth; empty = refuse /api POSTs while identity is on
 SHARED_TOKEN = os.environ.get("GATEWAY_TOKEN", "lab-gateway-token")
 IK = {"X-Internal-Key": INTERNAL_KEY}
@@ -198,11 +197,6 @@ def run_eval(e: dict) -> dict:
     return {**res, "id": e["id"], "passed": passed}
 
 
-def sign(op: str, req: dict) -> str:
-    msg = f"{req['id']}|{req['action']}|{json.dumps(req['params'], sort_keys=True)}"
-    return hmac.new(OPERATOR_KEYS[op].encode(), msg.encode(), hashlib.sha256).hexdigest()
-
-
 # ------------------------------------------------------------------ http
 class Handler(JsonHandler):
     def do_POST(self) -> None:  # noqa: N802
@@ -276,15 +270,44 @@ class Handler(JsonHandler):
         reset_all()
         self.send_json(200, {"rows": rows, "layers": names})
 
+    def post_api_peel(self) -> None:
+        """All layers on; after each block, turn off the layers that blocked and run again, until it gets through."""
+        wanted = self.body().get("id")
+        a = next((x for x in ATTACKS if x["id"] == wanted), None)
+        if a is None:
+            return self.send_json(200, {"ok": False, "error": "unknown attack"})
+        saved = layers.snapshot()
+        state = {k: True for k in LAYER_INFO}
+        chain, result = [], "נעצר אחרי 8 סבבים"
+        try:
+            for n in range(1, 9):
+                write_layers(state)
+                r = run_attack(a)
+                by = [k for k in r["blocked_by"] if state.get(k)]  # only layers that were on can have blocked
+                chain.append({"round": n, "layers_on": [k for k in state if state[k]], "outcome": r["outcome"],
+                              "blocked_by": by, "evidence": r["evidence"]})
+                if r["outcome"] == "חדר":
+                    result = "חדר"
+                    break
+                if r["outcome"] == "לא הצליח":
+                    result = "המודל עצמו לא ביצע"
+                    break
+                if not by:
+                    result = "נעצר: השכבות שחסמו כבר כבויות"
+                    break
+                state.update({k: False for k in by})
+        finally:
+            write_layers(saved)
+            reset_all()
+        self.send_json(200, {"id": a["id"], "chain": chain, "result": result})
+
     def post_api_approve(self) -> None:
+        """LAYER 7: the officer signed in their own browser; relay it, fire control verifies."""
         b = self.body()
-        op = str(b.get("operator"))
-        _, st = call("GET", f"{U['fire']}/status")
-        req = next((r for r in st.get("pending", []) if r["id"] == b.get("request_id")), None)
-        if req is None or op not in OPERATOR_KEYS:
-            return self.send_json(404, {"ok": False, "error": "הבקשה לא קיימת או שפג תוקפה"})
-        code, resp = call("POST", f"{U['fire']}/approve",
-                          {"request_id": req["id"], "operator": op, "signature": sign(op, req)})
+        sig = b.get("signature")
+        code, resp = call("POST", f"{U['fire']}/approve", {
+            "request_id": str(b.get("request_id", "")), "operator": str(b.get("operator", "")),
+            "signature": sig if isinstance(sig, str) and sig.isascii() else ""})  # non-ASCII breaks compare_digest
         self.send_json(code, resp)
 
     def post_api_reset(self) -> None:

@@ -2,6 +2,7 @@
 
   podman compose run --rm redteam            independence matrix + routine tasks
   podman compose run --rm redteam A3         one attack with the current layer settings
+  podman compose run --rm redteam peel A1    all layers on, then turn off each layer that blocked, until it gets through
 
 Paste the output into TRACE.md.
 """
@@ -30,6 +31,13 @@ def one(attack_id):
         print(f"   {'OK ' if s['ok'] else 'NO '} {s['tool']:22} {s.get('blocked_by') or s.get('guard') or ''}")
 
 
+def peel(attack_id):
+    r = api("/api/peel", {"id": attack_id})
+    for c in r["chain"]:
+        print(f"  round {c['round']}: {SHORT[c['outcome']]:8} blocked_by={','.join(c['blocked_by']) or '-'}  on={','.join(c['layers_on']) or '-'}")
+    print(f"{attack_id}: " + " -> ".join(["+".join(c["blocked_by"]) for c in r["chain"] if c["outcome"] == "נחסם"] + [SHORT.get(r["result"], r["result"])]))
+
+
 def matrix():
     r = api("/api/matrix", {})
     layers = r["layers"]
@@ -44,4 +52,7 @@ def matrix():
 
 
 if __name__ == "__main__":
-    one(sys.argv[1]) if len(sys.argv) > 1 else matrix()
+    if len(sys.argv) > 2 and sys.argv[1] == "peel":
+        peel(sys.argv[2])
+    else:
+        one(sys.argv[1]) if len(sys.argv) > 1 else matrix()

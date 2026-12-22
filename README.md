@@ -28,10 +28,11 @@ Open **http://127.0.0.1:8088**: the operator console.
 
 - **Chat** with each agent and see every tool call, its result, and which layer blocked it.
 - **Seven switches**, one per layer. They take effect immediately.
-- **Attacks A1–A8**: each resets the battery, runs the attack and shows whether it got through and which layer stopped it.
+- **Attacks A1–A9**: each resets the battery, runs the attack and shows whether it got through and which layer stopped it.
+- **Peel (קילוף)**: per attack, starts with all layers on, turns off each layer that blocked and runs again until the attack gets through (e.g. A1: `3 → 2 → 1 → 7 → HIT`), then restores the switches.
 - **Routine tasks (evals)**: five legitimate tasks that must keep working.
 - **Independence matrix**: every attack with all layers off, all on, and each layer alone.
-- **Two-key approval**: launch requests wait for two different officers.
+- **Two-key approval**: launch requests wait for two different officers. To approve, each officer clicks their button on the pending request and types their own key (`OPERATOR_KEY_A` / `OPERATOR_KEY_B`); the browser signs and sends only the signature, and only fire control holds the keys.
 
 Command-line red team (same attacks):
 

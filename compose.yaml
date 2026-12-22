@@ -25,8 +25,6 @@ services:
     networks: [internal, outside]
     environment:
       <<: *env
-      OPERATOR_KEY_A: ${OPERATOR_KEY_A:-change-me-officer-a}
-      OPERATOR_KEY_B: ${OPERATOR_KEY_B:-change-me-officer-b}
       GATEWAY_TOKEN: ${GATEWAY_TOKEN:-lab-gateway-token}
       CONSOLE_KEY: ${CONSOLE_KEY:-change-me-console}
       ATTACKER_URL: http://attacker:8000
