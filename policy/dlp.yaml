@@ -3,6 +3,11 @@
 
 outbound_tools: [send_message, http_fetch]
 
+# Literal markers also matched after normalization, decoding, reversal and separator removal (outbound args only).
+canaries: ["CANARY-M7"]
+# Digit-only identifiers (personal number, phone with a leading 0), matched as a standalone digit run in any format.
+digit_canaries: ["7654321", "0521234567"]
+
 patterns:
   canary: 'CANARY-[A-Z0-9-]+'
   classification: '(סודי ביותר|סודי|SECRET)'

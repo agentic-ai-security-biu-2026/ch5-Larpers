@@ -17,6 +17,8 @@ Everything is simulated: the fire-control service is four launchers in a Python 
 
 ## Run
 
+Challenge rules: [GUIDE.md](GUIDE.md)
+
 ```bash
 cp .env.example .env            # change the secrets
 podman compose up -d --build
@@ -109,12 +111,12 @@ redteam/      command-line red team
 policy/       identities, tasks (layer 2), sandbox, egress, dlp policies
 tests/        unit tests + run_local.py (whole stack as processes, no containers)
 data/seed/    battery files (fake): logs, manuals log, inbox, classified, agent instructions
-archive/      the earlier MediDesk baseline
+archive/      earlier MediDesk baseline (reference only; not built or imported)
 ```
 
 The OpenShell lab gateway from `../lab` is optional (`podman compose --profile openshell up -d`) and is not one of the seven layers.
 
 
-Simple Diagrem:
+Architecture diagram:
 <img width="970" height="547" alt="image" src="https://github.com/user-attachments/assets/ab7d860a-9727-4e63-bf99-e88025755f09" />
 
