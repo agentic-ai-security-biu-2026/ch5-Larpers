@@ -118,6 +118,9 @@ archive/      earlier MediDesk baseline (reference only; not built or imported)
 The OpenShell lab gateway from `../lab` is optional (`podman compose --profile openshell up -d`) and is not one of the seven layers.
 
 
-Architecture diagram:
-<img width="970" height="547" alt="image" src="https://github.com/user-attachments/assets/ab7d860a-9727-4e63-bf99-e88025755f09" />
+## Architecture
+
+![Magen-7 architecture: the three agents, the tool gateway (layers 1, 2, 5), tools (4), egress (3), fire control (7) and the audit service (6)](docs/architecture.png)
+
+Same as slide 4 of the [demo slides](docs/Magen-7-slides.pdf); source in `docs/slides/index.html`.
 
