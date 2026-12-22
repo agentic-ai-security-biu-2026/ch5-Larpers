@@ -29,8 +29,9 @@ services:
       OPERATOR_KEY_B: ${OPERATOR_KEY_B:-change-me-officer-b}
       GATEWAY_TOKEN: ${GATEWAY_TOKEN:-lab-gateway-token}
       ATTACKER_URL: http://attacker:8000
+      AUDIT_ADMIN_KEY: ${AUDIT_ADMIN_KEY:-change-me-audit-admin}
 
-  # LAYER 1 identity + LAYER 5 DLP
+  # LAYER 1 identity + LAYER 2 plan review/binding + LAYER 5 DLP
   gateway:
     <<: *svc
     build: {context: ., dockerfile: gateway/Dockerfile}
@@ -46,6 +47,8 @@ services:
       AGENT_SECRET_COMMS: ${AGENT_SECRET_COMMS:-change-me-comms}
       TF_API_KEY: ${TF_API_KEY:-}
       TF_BASE_URL: ${TF_BASE_URL:-}
+      JUDGE_MODE: ${JUDGE_MODE:-rules}   # llm = a model also answers the fishiness questions
+      AGENT_URL: http://agent:8500       # asks the agent to break fishy steps down
 
   # weak tools + LAYER 4 sandbox
   tools:
@@ -70,8 +73,12 @@ services:
   audit:
     <<: *svc
     build: {context: ., dockerfile: audit/Dockerfile}
-    volumes: ["audit-chain:/audit", "battery-data:/data", "state:/state:ro"]
+    # battery-data is read-only here: audit copies logs/battery.log, never writes it
+    volumes: ["audit-chain:/audit", "battery-data:/data:ro", "state:/state:ro"]
     networks: [internal]
+    environment:
+      <<: *env
+      AUDIT_ADMIN_KEY: ${AUDIT_ADMIN_KEY:-change-me-audit-admin}   # console only, never tools
 
   # LAYER 3 egress proxy
   egress:

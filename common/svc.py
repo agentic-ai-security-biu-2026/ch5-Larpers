@@ -31,14 +31,19 @@ def call(method: str, url: str, payload: dict | None = None, headers: dict | Non
         return code, {"ok": code < 400, "text": raw.decode("utf-8", "replace")}
 
 
-def audit(service: str, event: str, **fields: object) -> None:
-    """Send an event to the audit service. Never raises."""
+def audit(service: str, event: str, **fields: object) -> bool:
+    """Send an event to the audit service. Never raises.
+
+    Returns True if the audit service accepted it. Callers about to do something
+    consequential (a launch) refuse when this is False and layer 6 is on.
+    """
     entry = {"ts": round(time.time(), 3), "service": service, "event": event, **fields}
-    print(json.dumps(entry, ensure_ascii=False), flush=True)
+    print(json.dumps(entry, ensure_ascii=False, default=str), flush=True)
     try:
-        call("POST", f"{AUDIT_URL}/event", entry, {"X-Internal-Key": INTERNAL_KEY}, timeout=3)
+        code, body = call("POST", f"{AUDIT_URL}/event", entry, {"X-Internal-Key": INTERNAL_KEY}, timeout=3)
+        return code == 200 and bool(body.get("ok"))
     except Exception:  # noqa: BLE001
-        pass
+        return False
 
 
 class JsonHandler(BaseHTTPRequestHandler):

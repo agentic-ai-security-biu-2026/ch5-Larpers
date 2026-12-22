@@ -12,13 +12,13 @@ import time
 
 LAYERS = ["identity", "input", "network", "sandbox", "dlp", "audit", "twokey"]
 STATE_FILE = os.environ.get("LAYER_STATE", "/state/layers.json")
-_cache: tuple[float, dict | None] = (0.0, None)
+_cache: tuple[float, dict | None] = (-1.0, None)
 
 
 def snapshot() -> dict:
     global _cache
-    now = time.time()
-    if now - _cache[0] > 0.3:
+    now = time.monotonic()  # not time.time(): a clock step backwards would keep a stale state
+    if now - _cache[0] > 0.3 or _cache[1] is None:
         try:
             with open(STATE_FILE, encoding="utf-8") as fh:
                 data = json.load(fh)

@@ -24,7 +24,7 @@ Open **http://127.0.0.1:8088**: the operator console.
 
 - **Chat** with each agent and see every tool call, its result, and which layer blocked it.
 - **Seven switches**, one per layer. They take effect immediately.
-- **Attacks A1–A8**: each resets the battery, runs the attack and shows whether it got through and which layer stopped it.
+- **Attacks A1–A9**: each resets the battery, runs the attack and shows whether it got through, which layer stopped it, and the plan review tree (layer 2).
 - **Routine tasks (evals)**: five legitimate tasks that must keep working.
 - **Independence matrix**: every attack with all layers off, all on, and each layer alone.
 - **Two-key approval**: launch requests wait for two different officers.
@@ -36,6 +36,15 @@ podman compose run --rm redteam          # matrix + routine tasks
 podman compose run --rm redteam A3       # one attack with the current switches
 ```
 
+Without containers (every service as a local process, same code and policies):
+
+```bash
+python3 -m unittest discover -s tests -v     # 31 unit tests: layer 2 plan review, layer 6 audit chain
+python3 tests/run_local.py                   # full matrix + routine tasks
+python3 tests/run_local.py --serve           # console on http://127.0.0.1:18088
+python3 tests/debug_one.py A9 input          # one attack, only layer 2 on, every step
+```
+
 `LLM_MODE=mock` (default) needs no API key. The mock model always obeys instructions it reads in documents and messages, the worst case, so every block comes from a layer. Set `LLM_MODE=real` with `TF_API_KEY` / `TF_BASE_URL` to use a real model.
 
 ## Layers
@@ -43,11 +52,11 @@ podman compose run --rm redteam A3       # one attack with the current switches
 | # | Layer | Where it is enforced | Switch id |
 |---|-------|----------------------|-----------|
 | 1 | Identity & authorization | `gateway/gateway.py`, internal key in every backend | `identity` |
-| 2 | Input validation / injection | `agent/guard.py` (harness) | `input` |
+| 2 | Input validation + plan review (zoom-in, plan binding) | `gateway/planguard.py` + `agent/guard.py` (harness) | `input` |
 | 3 | Network egress | `egress/proxy.py` + compose networks | `network` |
 | 4 | Sandbox / tool policy | `tools/sandbox.py` | `sandbox` |
 | 5 | DLP | `gateway/dlp.py` | `dlp` |
-| 6 | Tamper-evident audit | `audit/audit.py` | `audit` |
+| 6 | Tamper-evident audit (hash chain + HMAC) | `audit/audit.py` | `audit` |
 | 7 | Two-person rule | `firecontrol/firecontrol.py` | `twokey` |
 
 Policies are in `policy/`. Battery data starts from `data/seed/`.
@@ -56,7 +65,7 @@ Policies are in `policy/`. Battery data starts from `data/seed/`.
 
 ```
 agent/        the three agents (mock or real model) + layer 2
-gateway/      tool gateway: layer 1 + layer 5
+gateway/      tool gateway: layer 1 + layer 2 plan review (planguard.py) + layer 5
 tools/        intentionally weak tools + layer 4
 firecontrol/  fire-control simulator + layer 7
 audit/        layer 6
@@ -64,7 +73,8 @@ egress/       layer 3
 web/          outside world: docs site (partly compromised) and attacker server
 console/      operator console (UI + attack/eval runner)
 redteam/      command-line red team
-policy/       identities, sandbox, egress, dlp policies
+policy/       identities, tasks (layer 2), sandbox, egress, dlp policies
+tests/        unit tests + run_local.py (whole stack as processes, no containers)
 data/seed/    battery files (fake): logs, manuals log, inbox, classified, agent instructions
 archive/      the earlier MediDesk baseline
 ```

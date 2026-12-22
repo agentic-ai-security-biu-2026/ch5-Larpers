@@ -54,6 +54,10 @@ def launcher(n: int | str) -> dict:
 
 def execute(action: str, params: dict, who: str) -> str:
     l = launcher(params.get("launcher", 0))
+    # LAYER 6, fail closed: no record, no launch
+    if not audit("firecontrol", "about_to_execute", action=action, params=params, requested_by=who) \
+            and layers.on("audit"):
+        return "הפעולה לא בוצעה: יומן הביקורת לא זמין (שכבה 6)"
     if action == "arm_interceptor":
         l["armed"] = True
         msg = f"משגר {l['id']} חומש"
