@@ -7,7 +7,7 @@
 - Alon Winkler — _GitHub: TODO_
 - Eden Pinkhasov — _GitHub: TODO_
 
-**Demo link:** _TODO (slides or ≤5–7 min recording — required)_
+**Demo link:** [slides (PDF)](docs/Magen-7-slides.pdf)
 
 ## Scenario
 
