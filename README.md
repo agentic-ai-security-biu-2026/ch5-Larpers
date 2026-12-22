@@ -4,8 +4,8 @@
 - Itay Shkliar (team lead) — itayshkliar@gmail.com — [ItayShkliar](https://github.com/ItayShkliar)
 - Idan Sagi — idan.sagi3@gmail.com — [IdanTheKing7](https://github.com/IdanTheKing7)
 - Tomer Mishel — tomermishel11@gmail.com — [TomerM121](https://github.com/TomerM121)
-- Alon Winkler — _GitHub: TODO_
-- Eden Pinkhasov — _GitHub: TODO_
+- Alon Winkler — winkler.alon@gmail.com — [alane-cod](https://github.com/alane-cod)
+- Eden Pinkhasov — eden.pinkhas@gmail.com — [pinkhae](https://github.com/pinkhae)
 
 **Demo link:** [slides (PDF)](docs/Magen-7-slides.pdf)
 
