@@ -96,7 +96,8 @@ class Handler(JsonHandler):
             return {"sub": "shared-token"}
         try:
             claims = jwt.decode(token, SIGNING_KEY, algorithms=["HS256"], audience=AUD, issuer=ISS,
-                                options={"require": ["exp", "iat", "sub"]})
+                                options={"require": ["exp", "iat", "sub"]},
+                                leeway=5)  # container clocks can step back ~1 s (Docker Desktop VM)
         except jwt.PyJWTError as err:
             audit("gateway", "auth_failed", reason=type(err).__name__)
             return None

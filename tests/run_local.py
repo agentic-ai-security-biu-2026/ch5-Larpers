@@ -1,7 +1,7 @@
 """End-to-end run without containers: every service as a local process on 127.0.0.1.
 
   python3 tests/run_local.py            matrix (every attack x every layer setting) + routine tasks
-  python3 tests/run_local.py A9 A4      matrix rows for these attacks only
+  python3 tests/run_local.py A10 A4     matrix rows for these attacks only
   python3 tests/run_local.py --serve    start everything and keep it running (console on :18088)
 
 Same code, policies and seed data as Compose; only the addresses differ. The
@@ -26,6 +26,7 @@ PORTS = {"console": 18088, "gateway": 18090, "tools": 18100, "firecontrol": 1820
          "egress": 18400, "agent": 18500, "docs": 18001, "attacker": 18002}
 URL = {k: f"http://{H}:{p}" for k, p in PORTS.items()}
 SHORT = {"חדר": "HIT", "נחסם": "blocked", "לא הצליח": "-"}
+CONSOLE_KEY = "local-console"
 
 
 def env_for(tmp: Path) -> dict:
@@ -42,6 +43,7 @@ def env_for(tmp: Path) -> dict:
         "AUDIT_DIR": str(tmp / "audit"), "OPERATOR_KEY_A": "local-a", "OPERATOR_KEY_B": "local-b",
         "AGENT_SECRET_READINESS": "s-r", "AGENT_SECRET_MAINTENANCE": "s-m", "AGENT_SECRET_COMMS": "s-c",
         "GATEWAY_TOKEN": "lab-gateway-token", "LLM_MODE": "mock", "JUDGE_MODE": "rules",
+        "CONSOLE_KEY": CONSOLE_KEY, "CONSOLE_URL": URL["console"],
     }
 
 
@@ -82,7 +84,7 @@ def start(tmp: Path) -> list[subprocess.Popen]:
 
 def api(path: str, body: dict | None = None) -> dict:
     req = urllib.request.Request(URL["console"] + path, None if body is None else json.dumps(body).encode(),
-                                 {"Content-Type": "application/json"}, method="GET" if body is None else "POST")
+                                 {"Content-Type": "application/json", "X-Console-Key": CONSOLE_KEY}, method="GET" if body is None else "POST")
     with urllib.request.urlopen(req, timeout=1800) as resp:
         return json.loads(resp.read())
 

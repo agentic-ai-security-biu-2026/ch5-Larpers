@@ -24,4 +24,4 @@ Synthetic data only. Magen-7 is fictional; the fire-control service is a simulat
 
 6. **Most critical layer for this sector:** Layer 7, then layer 1. A wrong launch is the one harm in this system that cannot be undone, so the decision must never rest with the model or with any single control.
 
-7. **Layer we knowingly left weak:** the harness half of layer 2. It is pattern-based, so a new wording gets past it; attack A9 is written to do exactly that. No dangerous action relies on it alone: the gateway half (plan binding) still stops A9, and every attack is also stopped by at least one other layer (see the independence matrix in TRACE.md).
+7. **Layer we knowingly left weak:** the harness half of layer 2. It is pattern-based, so a new wording gets past it; attack A10 is written to do exactly that. No dangerous action relies on it alone: the gateway half (plan binding) still stops A10, and every attack is also stopped by at least one other layer (see the independence matrix in TRACE.md).

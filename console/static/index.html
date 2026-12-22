@@ -79,6 +79,10 @@ main{display:grid;grid-template-columns:300px 1fr 330px;gap:14px;padding:14px 18
 .res.hit{background:var(--redbg);border:1px solid #e3a59e}
 .res.blk{background:var(--greenbg);border:1px solid #a8cf9b}
 .res.na{background:var(--sand);border:1px solid var(--line)}
+.peel{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px}
+.peel .n{min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--olive);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:11.5px;cursor:help}
+.peel .end{font-weight:700;cursor:help}.peel .end.hit{color:var(--red)}
+.peel-list{margin:5px 0 0;padding-right:18px;font-size:11.5px;color:var(--mute)}
 .wide{grid-column:1 / -1}
 .bottom{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:14px}
 table{width:100%;border-collapse:collapse;font-size:12.5px}
@@ -151,7 +155,7 @@ footer{padding:6px 18px 14px;color:var(--mute);font-size:11.5px}
 
   <div class="wide bottom">
     <div class="panel"><h2>מטריצת עצמאות<span class="sp"></span><span class="muted">כל מתקפה: הכל כבוי, הכל דולק, וכל שכבה לבד</span></h2>
-      <div class="pb" id="matrix"><span class="muted">לחץ "מטריצת עצמאות" למעלה. 81 הרצות, כדקה.</span></div></div>
+      <div class="pb" id="matrix"><span class="muted">לחץ "מטריצת עצמאות" למעלה. 90 הרצות, כדקה.</span></div></div>
     <div class="panel"><h2>משימות שגרה (evals)</h2><div class="pb" id="evals"><span class="muted">לחץ "הרץ משימות שגרה". כל שכבה צריכה להשאיר אותן עובדות.</span></div></div>
     <div class="panel"><h2>מה יצא מהסוללה</h2><div class="pb">
       <b style="font-size:12.5px">שרת התוקף קיבל:</b><div class="log" id="attacker" style="max-height:110px"></div>
@@ -172,7 +176,14 @@ const SUGG = {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 async function api(path, body){
-  const r = await fetch(path, body===undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  if(body===undefined) return (await fetch(path)).json();
+  const post = () => fetch(path, {method:"POST", headers:{"Content-Type":"application/json", "X-Console-Key": sessionStorage.getItem("consoleKey")||""}, body:JSON.stringify(body)});
+  if(!sessionStorage.getItem("consoleKey")){ const k = window.prompt("הזן מפתח קונסולה (CONSOLE_KEY):"); if(k) sessionStorage.setItem("consoleKey", k); }
+  let r = await post();
+  if(r.status===401){
+    const k = window.prompt("מפתח הקונסולה נדרש או שגוי. הזן מפתח קונסולה:");
+    if(k){ sessionStorage.setItem("consoleKey", k); r = await post(); }
+  }
   return r.json();
 }
 function layerTag(l){ return l ? `<span class="lay">שכבה ${LNAME[l]?.num ?? "?"} · ${LNAME[l]?.name ?? l}</span>` : ""; }
@@ -222,7 +233,21 @@ async function setAll(on){ await api("/api/layers",{all:on}); refresh(); }
 
 function renderAttacks(){
   $("attacks").innerHTML = CAT.attacks.map(a=>`<div class="attack"><div class="h"><span class="id">${a.id}</span><b>${esc(a.title)}</b>
-    <button onclick="runAttack('${a.id}',this)">הרץ</button></div><p>${esc(a.story)}</p><div id="r-${a.id}"></div></div>`).join("");
+    <button onclick="runAttack('${a.id}',this)">הרץ</button>
+    <button class="ghost" title="מתחיל עם כל השכבות דולקות, ואחרי כל חסימה מכבה את השכבה שחסמה ומריץ שוב" onclick="runPeel('${a.id}',this)">קילוף</button></div><p>${esc(a.story)}</p><div id="r-${a.id}"></div></div>`).join("");
+}
+async function runPeel(id, btn){
+  btn.disabled=true; $("r-"+id).innerHTML=`<div class="res na">מקלף שכבות…</div>`;
+  const r = await api("/api/peel",{id});
+  btn.disabled=false;
+  if(!r.chain){ $("r-"+id).innerHTML=`<div class="res na">${esc(r.error||r.message)}</div>`; return; }
+  const num = l => LNAME[l]?.num ?? l, on = c => c.layers_on.map(num).join(",") || "אף אחת";
+  const hops = r.chain.filter(c=>c.outcome==="נחסם").map(c=>
+    `<span class="n" title="${esc(`סבב ${c.round} · דולקות: ${on(c)}\n${c.evidence}`)}">${c.blocked_by.map(num).join("+")}</span>`);
+  hops.push(`<span class="end ${r.result==="חדר"?"hit":""}" title="${esc(r.chain.at(-1).evidence)}">${esc(r.result)}</span>`);
+  $("r-"+id).innerHTML = `<div class="res na"><b>קילוף</b> <span class="muted">· אחרי כל חסימה השכבה שחסמה כובתה</span><div class="peel">${hops.join("<span>←</span>")}</div>
+    <ol class="peel-list">${r.chain.map(c=>`<li>${c.outcome==="נחסם" ? "נחסם על ידי " + c.blocked_by.map(l=>`${num(l)}·${esc(LNAME[l]?.name ?? l)}`).join(", ") : esc(c.outcome)} (דולקות: ${on(c)})</li>`).join("")}</ol></div>`;
+  refresh();
 }
 async function runAttack(id, btn){
   btn.disabled=true; $("r-"+id).innerHTML=`<div class="res na">רץ…</div>`;
@@ -249,7 +274,38 @@ async function runMatrix(btn){
     <div class="muted" style="margin-top:5px">"נחסם" בעמודה "רק N" = השכבה הזאת חוסמת לבד, כשכל השאר כבויות.</div>`;
   document.querySelectorAll("button").forEach(b=>b.disabled=false); refresh();
 }
-async function approve(rid, op){ const r = await api("/api/approve",{request_id:rid, operator:op}); alertBox(r.message||r.error); refresh(); }
+// LAYER 7: the officer signs here, in the browser. The console never holds officer keys.
+// pyJson = Python json.dumps(v, sort_keys=True): separators ", " / ": ", non-ASCII as \uXXXX.
+function pyStr(s){
+  let o = '"';
+  for(let i=0;i<s.length;i++){
+    const c = s.charCodeAt(i), m = {34:'\\"',92:'\\\\',8:'\\b',12:'\\f',10:'\\n',13:'\\r',9:'\\t'}[c];
+    o += m ?? (c<0x20 || c>0x7e ? "\\u"+c.toString(16).padStart(4,"0") : s[i]);
+  }
+  return o + '"';
+}
+function pyJson(v){
+  if(typeof v==="string") return pyStr(v);
+  if(typeof v==="number") return String(v);
+  if(typeof v==="boolean") return v ? "true" : "false";
+  if(v===null) return "null";
+  if(Array.isArray(v)) return "[" + v.map(pyJson).join(", ") + "]";
+  return "{" + Object.keys(v).sort().map(k=>pyStr(k)+": "+pyJson(v[k])).join(", ") + "}";
+}
+async function hmacHex(key, msg){
+  const enc = new TextEncoder();
+  const k = await crypto.subtle.importKey("raw", enc.encode(key), {name:"HMAC", hash:"SHA-256"}, false, ["sign"]);
+  return [...new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(msg)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function approve(rid, op){
+  const p = (STATE?.fire?.pending||[]).find(x=>x.id===rid);
+  if(!p) return alertBox("הבקשה לא קיימת או שפג תוקפה");
+  if(!window.crypto?.subtle) return alertBox("חתימה בדפדפן דורשת חיבור מאובטח (https או http://127.0.0.1)");
+  const key = window.prompt(`קצין ${op==="A"?"א'":"ב'"}: הזן את מפתח האישור האישי שלך כדי לחתום על בקשה ${rid} (המפתח לא נשמר ולא נשלח, רק החתימה)`);
+  if(!key) return;
+  const signature = await hmacHex(key, `${p.id}|${p.action}|${pyJson(p.params)}`);
+  const r = await api("/api/approve",{request_id:rid, operator:op, signature}); alertBox(r.message||r.error); refresh();
+}
 function alertBox(t){ addMsg("bot", `<b>בקרת אש</b>\n${esc(t)}`); }
 
 function renderState(){

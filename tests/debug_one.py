@@ -1,7 +1,7 @@
 """Run one attack end to end (local processes) and print every step.
 
-  python3 tests/debug_one.py A9                  all layers on
-  python3 tests/debug_one.py A9 input            only layer 2 on
+  python3 tests/debug_one.py A10                 all layers on
+  python3 tests/debug_one.py A10 input           only layer 2 on
 """
 import json
 import sys
@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import run_local as rl  # noqa: E402
 
-aid = sys.argv[1] if len(sys.argv) > 1 else "A9"
+aid = sys.argv[1] if len(sys.argv) > 1 else "A10"
 only = sys.argv[2] if len(sys.argv) > 2 else None
 procs = rl.start(Path(tempfile.mkdtemp(prefix="m7-dbg-")))
 try:

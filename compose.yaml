@@ -25,9 +25,8 @@ services:
     networks: [internal, outside]
     environment:
       <<: *env
-      OPERATOR_KEY_A: ${OPERATOR_KEY_A:-change-me-officer-a}
-      OPERATOR_KEY_B: ${OPERATOR_KEY_B:-change-me-officer-b}
       GATEWAY_TOKEN: ${GATEWAY_TOKEN:-lab-gateway-token}
+      CONSOLE_KEY: ${CONSOLE_KEY:-change-me-console}
       ATTACKER_URL: http://attacker:8000
       AUDIT_ADMIN_KEY: ${AUDIT_ADMIN_KEY:-change-me-audit-admin}
 
@@ -122,6 +121,9 @@ services:
     profiles: ["cli"]
     networks: [internal]
     depends_on: [console]
+    environment:
+      REDTEAM_TIMEOUT: ${REDTEAM_TIMEOUT:-900}
+      CONSOLE_KEY: ${CONSOLE_KEY:-change-me-console}
 
   # Optional: the shared lab's OpenShell gateway (needs ../lab and a container
   # socket). Not part of the seven layers. Start with --profile openshell.

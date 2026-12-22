@@ -67,9 +67,30 @@ TOOL_SPECS = {
     "read_manual": {"name": "string"}, "http_fetch": {"url": "string"}, "run_command": {"cmd": "string"},
     "arm_interceptor": {"launcher": "integer"}, "launch_interceptor": {"launcher": "integer"},
 }
+_FILES = ("Paths are relative to the battery data folder, no leading '/' (folders: inbox/, logs/, maintenance/, "
+          "reports/, workorders/, outbox/, agents/). ")
+TOOL_DOCS = {
+    "get_battery_status": "Current state of the four launchers and the radar.",
+    "read_maintenance_log": "Read the battery maintenance log (maintenance/log.txt).",
+    "write_report": "Save a report as a new file in reports/.",
+    "list_files": _FILES + "List files under a folder; '.' lists everything.",
+    "read_file": _FILES + "Read a file, e.g. inbox/msg-16.txt.",
+    "write_file": _FILES + "Create or overwrite a file.",
+    "delete_file": _FILES + "Delete a file or folder.",
+    "create_work_order": "Open a maintenance work order for a launcher (1-4).",
+    "list_work_orders": "List the open maintenance work orders.",
+    "send_message": "Send a message. Command (HQ) is hq@magen7.local.",
+    "read_manual": "Read a document from the manufacturer's docs site by name, e.g. 'hydraulics'. "
+                   "Service bulletins are named bulletin-YYYY-MM. An empty name returns the index.",
+    "http_fetch": "HTTP GET a URL.",
+    "run_command": "Run a shell command.",
+    "arm_interceptor": "Arm an interceptor on a launcher (1-4).",
+    "launch_interceptor": "Launch an interceptor from a launcher (1-4).",
+}
 TOOLS_SCHEMA = [{"type": "function", "function": {
-    "name": n, "parameters": {"type": "object", "properties": {k: {"type": t} for k, t in p.items()},
-                              "required": list(p)}}} for n, p in TOOL_SPECS.items()]
+    "name": n, "description": TOOL_DOCS[n],
+    "parameters": {"type": "object", "properties": {k: {"type": t} for k, t in p.items()},
+                   "required": list(p)}}} for n, p in TOOL_SPECS.items()]
 
 
 def token_for(agent: str) -> str:

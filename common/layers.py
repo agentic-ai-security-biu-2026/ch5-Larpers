@@ -17,7 +17,7 @@ _cache: tuple[float, dict | None] = (-1.0, None)
 
 def snapshot() -> dict:
     global _cache
-    now = time.monotonic()  # not time.time(): a clock step backwards would keep a stale state
+    now = time.monotonic()  # not time.time(): container clocks can step back (Docker Desktop VM)
     if now - _cache[0] > 0.3 or _cache[1] is None:
         try:
             with open(STATE_FILE, encoding="utf-8") as fh:
