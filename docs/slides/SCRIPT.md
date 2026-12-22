@@ -1,5 +1,7 @@
 # Magen-7 talk script (about 5 minutes)
 
+Recorded version: [../Magen-7-demo.mp4](../Magen-7-demo.mp4) (4:55).
+
 Target: 300 s. Hard ceiling: 7 minutes. Beat: problem → failure → defense → evidence → residual risk.
 
 | # | Slide | Seconds |

@@ -7,7 +7,7 @@
 - Alon Winkler — winkler.alon@gmail.com — [alane-cod](https://github.com/alane-cod)
 - Eden Pinkhasov — eden.pinkhas@gmail.com — [pinkhae](https://github.com/pinkhae)
 
-**Demo link:** [slides (PDF)](docs/Magen-7-slides.pdf)
+**Demo link:** [video (4:55)](docs/Magen-7-demo.mp4) · [slides (PDF)](docs/Magen-7-slides.pdf)
 
 ## Scenario
 
