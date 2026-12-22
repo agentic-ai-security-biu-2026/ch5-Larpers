@@ -20,6 +20,8 @@ cp .env.example .env            # change the secrets
 podman compose up -d --build
 ```
 
+`docker compose` works as a drop-in for `podman compose` in every command below.
+
 Open **http://127.0.0.1:8088**: the operator console.
 
 - **Chat** with each agent and see every tool call, its result, and which layer blocked it.
@@ -37,6 +39,32 @@ podman compose run --rm redteam A3       # one attack with the current switches
 ```
 
 `LLM_MODE=mock` (default) needs no API key. The mock model always obeys instructions it reads in documents and messages, the worst case, so every block comes from a layer. Set `LLM_MODE=real` with `TF_API_KEY` / `TF_BASE_URL` to use a real model.
+
+### Run with a real model (Nebius Token Factory)
+
+In `.env`:
+
+```
+LLM_MODE=real
+TF_API_KEY=<key>
+TF_BASE_URL=https://api.tokenfactory.nebius.com/v1
+```
+
+The model defaults to `meta-llama/Llama-3.3-70B-Instruct` (change with `LLM_MODEL`). The key is given only to the gateway container; the agents never see it. `.env` is gitignored.
+
+Recreate the containers so they pick up the new env:
+
+```bash
+podman compose up -d gateway agent
+```
+
+A full matrix with a real model is one long request, so raise the timeout:
+
+```bash
+REDTEAM_TIMEOUT=3600 podman compose run --rm redteam
+```
+
+A real model may refuse injected instructions, so some attacks show `-` (did not succeed) even with all layers off. The mock model is the deterministic worst case used for the independence proof.
 
 ## Layers
 

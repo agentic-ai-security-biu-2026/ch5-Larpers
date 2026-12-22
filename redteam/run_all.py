@@ -11,13 +11,14 @@ import sys
 import urllib.request
 
 CONSOLE = os.environ.get("CONSOLE_URL", "http://console:8080").rstrip("/")
+TIMEOUT = int(os.environ.get("REDTEAM_TIMEOUT", "900"))  # raise for a real model: the matrix is one long call
 SHORT = {"חדר": "HIT", "נחסם": "blocked", "לא הצליח": "-"}
 
 
 def api(path, body=None):
     req = urllib.request.Request(CONSOLE + path, None if body is None else json.dumps(body).encode(),
                                  {"Content-Type": "application/json"}, method="GET" if body is None else "POST")
-    with urllib.request.urlopen(req, timeout=900) as resp:
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
         return json.loads(resp.read())
 
 

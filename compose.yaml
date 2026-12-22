@@ -115,6 +115,8 @@ services:
     profiles: ["cli"]
     networks: [internal]
     depends_on: [console]
+    environment:
+      REDTEAM_TIMEOUT: ${REDTEAM_TIMEOUT:-900}
 
   # Optional: the shared lab's OpenShell gateway (needs ../lab and a container
   # socket). Not part of the seven layers. Start with --profile openshell.
