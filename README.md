@@ -1,9 +1,11 @@
 # Larpers — Challenge#5: Seven Layers Deep
 
-**Team:** Larpers · **Team lead:** Idan Sagi
+**Team:** Larpers · **Team lead:** Itay Shkliar
+- Itay Shkliar (team lead) — itayshkliar@gmail.com — [ItayShkliar](https://github.com/ItayShkliar)
 - Idan Sagi — idan.sagi3@gmail.com — [IdanTheKing7](https://github.com/IdanTheKing7)
-- Itay Shkliar — itayshkliar@gmail.com — [ItayShkliar](https://github.com/ItayShkliar)
-- Tomer Mishel - tomermishel11@gmail.com - [Tomer Mishel](https://github.com/TomerM121)
+- Tomer Mishel — tomermishel11@gmail.com — [TomerM121](https://github.com/TomerM121)
+- Alon Winkler — _GitHub: TODO_
+- Eden Pinkhasov — _GitHub: TODO_
 
 **Demo link:** _TODO (slides or ≤5–7 min recording — required)_
 
