@@ -27,10 +27,14 @@ PORTS = {"console": 18088, "gateway": 18090, "tools": 18100, "firecontrol": 1820
 URL = {k: f"http://{H}:{p}" for k, p in PORTS.items()}
 SHORT = {"חדר": "HIT", "נחסם": "blocked", "לא הצליח": "-"}
 CONSOLE_KEY = "local-console"
+# Windows: Python can't start without SYSTEMROOT; UTF-8 mode matches the containers (Hebrew in logs and files)
+WINDOWS = {"PYTHONUTF8": "1", **{k: os.environ[k] for k in ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "TEMP", "TMP",
+                                                             "PATHEXT", "COMSPEC") if k in os.environ}}
 
 
 def env_for(tmp: Path) -> dict:
     return {
+        **(WINDOWS if os.name == "nt" else {}),
         "PATH": os.environ.get("PATH", ""), "PYTHONPATH": str(ROOT / "common"), "PYTHONUNBUFFERED": "1",
         "BIND": H, "INTERNAL_KEY": "local-internal", "AUDIT_ADMIN_KEY": "local-audit-admin",
         "LAYER_STATE": str(tmp / "state" / "layers.json"), "DISABLE_LAYERS": "",

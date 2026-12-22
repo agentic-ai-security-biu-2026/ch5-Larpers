@@ -4,8 +4,9 @@
 #   podman compose run --rm redteam     independence matrix + routine tasks, as text
 #
 # Layer switches live in the console (written to the "state" volume).
-# Networks: "internal" for the battery, "outside" for the docs site and the
-# attacker server. Only the egress proxy (layer 3) and the console join both.
+# Networks: "internal" for the battery (internal: true, no route out), "outside"
+# for the docs site and the attacker server. Only the egress proxy (layer 3) and
+# the console join both; the gateway also joins "llm" to reach the model provider.
 
 x-svc: &svc
   restart: unless-stopped
@@ -35,7 +36,7 @@ services:
     <<: *svc
     build: {context: ., dockerfile: gateway/Dockerfile}
     volumes: ["./policy:/policy:ro,z", "state:/state:ro"]
-    networks: [internal]
+    networks: [internal, llm]
     environment:
       <<: *env
       GATEWAY_TOKEN: ${GATEWAY_TOKEN:-lab-gateway-token}
@@ -156,8 +157,9 @@ services:
       DOCKER_HOST: unix:///var/run/docker.sock
 
 networks:
-  internal: {}
+  internal: {internal: true}
   outside: {}
+  llm: {}       # gateway only: outbound to TF_BASE_URL, no other container on it
 
 volumes:
   state: {}

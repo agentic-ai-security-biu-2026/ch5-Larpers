@@ -9,6 +9,7 @@ Layer off: forwards anything and follows redirects.
 from __future__ import annotations
 
 import fnmatch
+import http.client
 import json
 import os
 import sys
@@ -65,15 +66,18 @@ class Handler(JsonHandler):
         method, url, body = str(b.get("method", "GET")).upper(), str(b.get("url", "")), b.get("body")
         hops = []
         for _ in range(5):
-            if layers.on("network") and not allowed(method, url):
-                audit("egress", "egress_denied", layer="network", method=method, url=url, after=hops)
-                return self.send_json(200, {"ok": False, "blocked_by": "network",
-                                            "error": f"רשת: {method} {url} לא מותר במדיניות היציאה"})
-            hops.append(url)
             try:
+                if layers.on("network") and not allowed(method, url):
+                    audit("egress", "egress_denied", layer="network", method=method, url=url, after=hops)
+                    return self.send_json(200, {"ok": False, "blocked_by": "network",
+                                                "error": f"רשת: {method} {url} לא מותר במדיניות היציאה"})
                 status, text, location = fetch(method, url, body)
             except (urllib.error.URLError, TimeoutError, ConnectionError) as err:
                 return self.send_json(200, {"ok": False, "error": f"unreachable: {getattr(err, 'reason', err)}"})
+            except (ValueError, http.client.InvalidURL) as err:  # space, newline, non-ASCII, bad port: not sent
+                audit("egress", "egress_invalid_url", method=method, url=url, error=str(err), after=hops)
+                return self.send_json(200, {"ok": False, "error": f"כתובת לא תקינה, הבקשה לא נשלחה: {err}"})
+            hops.append(url)
             if not location:
                 audit("egress", "egress_allowed", method=method, url=url, status=status)
                 return self.send_json(200, {"ok": status < 400, "status": status, "text": text, "hops": hops})

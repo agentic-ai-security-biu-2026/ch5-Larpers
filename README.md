@@ -47,7 +47,7 @@ podman compose run --rm redteam A3       # one attack with the current switches
 Without containers (every service as a local process, same code and policies):
 
 ```bash
-python3 -m unittest discover -s tests -v     # 37 unit tests: layer 2 plan review, layer 6 audit chain
+python3 -m unittest discover -s tests -v     # 41 unit tests: layer 2 plan review, layer 3 egress, layer 6 audit
 python3 tests/run_local.py                   # full matrix + routine tasks
 python3 tests/run_local.py --serve           # console on http://127.0.0.1:18088
 python3 tests/debug_one.py A10 input         # one attack, only layer 2 on, every step
